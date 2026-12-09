@@ -48,32 +48,10 @@ jobs:
           echo "${SOPS_SHA256}  sops" | sha256sum --check
           sudo install -m 755 sops /usr/local/bin/sops
 
-      - name: Decrypt FTP credentials
-        id: ftp
+      # The web root is shared with other sites. The script only ever touches
+      # files it uploaded itself (tracked in a state file on the server), so
+      # everything else under public_html/ is left alone.
+      - name: Upload changed files
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
-        run: |
-          for key in host username password; do
-            value=$(sops decrypt --extract "[\"${key}\"]" secrets.enc.yaml)
-            echo "::add-mask::${value}"
-            echo "${key}=${value}" >> "$GITHUB_OUTPUT"
-          done
-
-      # The web root is shared with other sites. The action only ever deletes
-      # files it uploaded itself (tracked in the state file), so everything
-      # else under public_html/ is left alone.
-      - name: Upload changed files
-        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
-        with:
-          server: ${{ steps.ftp.outputs.host }}
-          username: ${{ steps.ftp.outputs.username }}
-          password: ${{ steps.ftp.outputs.password }}
-          # The host offers neither FTPS nor SFTP.
-          protocol: ftp
-          local-dir: dist-site/
-          server-dir: public_html/
-          state-name: .vscode-portfolio-deploy-state.json
-          # Replaces the default list, which would drop vscode-dist/node_modules.
-          exclude: |
-            **/.git*
-            **/.git*/**
+        run: pnpm run deploy
