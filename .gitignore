@@ -4,3 +4,5 @@ vscode-dist.tar.gz.tmp
 extensions/portfolio/dist/
 assets/
 dist-site/
+*.txt
+!keys-ci-age.txt.gpg

@@ -54,7 +54,7 @@ jobs:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: |
           for key in host username password; do
-            value=$(sops decrypt --extract "[\"${key}\"]" secrets/ftp.sops.yaml)
+            value=$(sops decrypt --extract "[\"${key}\"]" secrets.enc.yaml)
             echo "::add-mask::${value}"
             echo "${key}=${value}" >> "$GITHUB_OUTPUT"
           done

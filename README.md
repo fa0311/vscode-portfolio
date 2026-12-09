@@ -45,10 +45,23 @@ URL パラメータ: `?folder=<uri>` / `?workspace=<uri>` / `?ew=true`(空ウィ
 
 **yuki0311.com (FTP)**: `.github/workflows/deploy-ftp.yml` が main への push ごとに差分だけをアップロードします。
 
-- 接続情報は `secrets/ftp.sops.yaml` に [sops](https://github.com/getsops/sops) + age で暗号化して置いてあります。編集は `sops secrets/ftp.sops.yaml`
-- 復号用の age 秘密鍵は、手元では `~/.config/sops/age/keys.txt`、CI ではリポジトリシークレット `SOPS_AGE_KEY`
+- 接続情報(`host` / `username` / `password`)は `secrets.enc.yaml` に [sops](https://github.com/getsops/sops) で暗号化して置いてあります。構成は [fa0311/twitter-secrets](https://github.com/fa0311/twitter-secrets) と同じです
+- 復号できるのは CI 用の age 鍵と、メンテナの PGP 鍵 `EAB5AF5AA7ED7A16C4027B5283A8A5E74872A8AA`(`.sops.yaml`)
+- CI 用 age 秘密鍵はリポジトリシークレット `SOPS_AGE_KEY`。同じものを PGP 鍵で暗号化した `keys-ci-age.txt.gpg` も置いてあります
 - `public_html/` は他のサイトと共用です。削除されるのはこのワークフロー自身が上げたファイルだけで、その一覧は `public_html/.vscode-portfolio-deploy-state.json` に記録されます
 - このホストは `package.json` など一部のファイル名を一律 403 にします。拡張のマニフェストを `assets/main.js` に埋め込んでいるのはそのためです
+
+```sh
+sops secrets.enc.yaml                                  # 編集(PGP 鍵があれば age 鍵なしで復号できる)
+sops decrypt --extract '["host"]' secrets.enc.yaml
+
+# CI 鍵のローテーション
+age-keygen -o ci.txt
+sed -i "s/age1[0-9a-z]*/$(grep -o 'age1[0-9a-z]*' ci.txt)/" .sops.yaml
+sops updatekeys secrets.enc.yaml
+gpg -e -r EAB5AF5AA7ED7A16C4027B5283A8A5E74872A8AA -o keys-ci-age.txt.gpg ci.txt
+gh secret set SOPS_AGE_KEY < ci.txt
+```
 
 ## 制約
 
