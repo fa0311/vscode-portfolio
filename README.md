@@ -43,12 +43,12 @@ URL パラメータ: `?folder=<uri>` / `?workspace=<uri>` / `?ew=true`(空ウィ
 2. リポジトリの Settings → Pages → Source を「GitHub Actions」にする
 3. main への push で自動デプロイ → `https://<user>.github.io/<repo>/`
 
-**yuki0311.com (FTP)**: `.github/workflows/deploy-ftp.yml` が main への push ごとに差分だけをアップロードします。
+**yuki0311.com (FTP)**: `.github/workflows/deploy-ftp.yml` が main への push ごとに差分だけをアップロードします。実体は `scripts/deploy-ftp.ts`(8 接続で並列送信)で、手元からも `pnpm run build && pnpm run stage && pnpm run deploy` で同じことができます。
 
 - 接続情報(`host` / `username` / `password`)は `secrets.enc.yaml` に [sops](https://github.com/getsops/sops) で暗号化して置いてあります。構成は [fa0311/twitter-secrets](https://github.com/fa0311/twitter-secrets) と同じです
 - 復号できるのは CI 用の age 鍵と、メンテナの PGP 鍵 `EAB5AF5AA7ED7A16C4027B5283A8A5E74872A8AA`(`.sops.yaml`)
 - CI 用 age 秘密鍵はリポジトリシークレット `SOPS_AGE_KEY`。同じものを PGP 鍵で暗号化した `keys-ci-age.txt.gpg` も置いてあります
-- `public_html/` は他のサイトと共用です。削除されるのはこのワークフロー自身が上げたファイルだけで、その一覧は `public_html/.vscode-portfolio-deploy-state.json` に記録されます
+- `public_html/` は他のサイトと共用です。削除されるのはこのスクリプト自身が上げたファイルだけで、その一覧は `public_html/.vscode-portfolio-deploy-state.json` に記録されます
 - このホストは `package.json` など一部のファイル名を一律 403 にします。拡張のマニフェストを `assets/main.js` に埋め込んでいるのはそのためです
 
 ```sh
