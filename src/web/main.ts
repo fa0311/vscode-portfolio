@@ -5,6 +5,7 @@
  * any origin or base path.
  */
 import { create, URI, type IWorkspace, type IWorkspaceProvider } from "vscode-web/workbench";
+import extensionManifest from "../../extensions/portfolio/package.json" with { type: "json" };
 
 const DEFAULT_FOLDER = "memfs:/portfolio";
 
@@ -47,6 +48,21 @@ class WorkspaceProvider implements IWorkspaceProvider {
 }
 
 const extensionUrl = new URL("./extensions/portfolio", document.baseURI);
+
+// The workbench reads the extension manifest by fetching <extension>/package.json,
+// and that file name is not ours to choose. Some shared hosts answer 403 for any
+// URL ending in package.json (a blanket rule against leaking project files), which
+// leaves the extension unloaded and the memfs workspace without a provider. So the
+// manifest ships inside this bundle and is answered here, never over the network.
+const extensionManifestUrl = new URL("./extensions/portfolio/package.json", document.baseURI).href;
+const nativeFetch = globalThis.fetch;
+globalThis.fetch = (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+  if (url === extensionManifestUrl) {
+    return Promise.resolve(Response.json(extensionManifest));
+  }
+  return nativeFetch(input, init);
+};
 const vscodeBaseUrl = new URL("./vscode-dist", document.baseURI).href;
 
 create(document.body, {
