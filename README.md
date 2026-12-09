@@ -43,6 +43,13 @@ URL パラメータ: `?folder=<uri>` / `?workspace=<uri>` / `?ew=true`(空ウィ
 2. リポジトリの Settings → Pages → Source を「GitHub Actions」にする
 3. main への push で自動デプロイ → `https://<user>.github.io/<repo>/`
 
+**yuki0311.com (FTP)**: `.github/workflows/deploy-ftp.yml` が main への push ごとに差分だけをアップロードします。
+
+- 接続情報は `secrets/ftp.sops.yaml` に [sops](https://github.com/getsops/sops) + age で暗号化して置いてあります。編集は `sops secrets/ftp.sops.yaml`
+- 復号用の age 秘密鍵は、手元では `~/.config/sops/age/keys.txt`、CI ではリポジトリシークレット `SOPS_AGE_KEY`
+- `public_html/` は他のサイトと共用です。削除されるのはこのワークフロー自身が上げたファイルだけで、その一覧は `public_html/.vscode-portfolio-deploy-state.json` に記録されます
+- このホストは `package.json` など一部のファイル名を一律 403 にします。拡張のマニフェストを `assets/main.js` に埋め込んでいるのはそのためです
+
 ## 制約
 
 - ターミナル・デバッガ・タスク実行は不可(ブラウザ完結型の仕様)

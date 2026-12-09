@@ -1,0 +1,79 @@
+name: Deploy to yuki0311.com
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# An FTP upload is not atomic: cancelling one midway leaves the site with a
+# mix of old and new files, so a newer run waits for the current one instead.
+concurrency:
+  group: ftp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: yuki0311.com
+      url: https://yuki0311.com/
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (fetch VS Code + bundle)
+        run: pnpm run build
+
+      - name: Stage static site
+        run: pnpm run stage
+
+      - name: Install sops
+        env:
+          SOPS_VERSION: v3.13.3
+          SOPS_SHA256: e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+        run: |
+          curl -fsSLo sops "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.linux.amd64"
+          echo "${SOPS_SHA256}  sops" | sha256sum --check
+          sudo install -m 755 sops /usr/local/bin/sops
+
+      - name: Decrypt FTP credentials
+        id: ftp
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: |
+          for key in host username password; do
+            value=$(sops decrypt --extract "[\"${key}\"]" secrets/ftp.sops.yaml)
+            echo "::add-mask::${value}"
+            echo "${key}=${value}" >> "$GITHUB_OUTPUT"
+          done
+
+      # The web root is shared with other sites. The action only ever deletes
+      # files it uploaded itself (tracked in the state file), so everything
+      # else under public_html/ is left alone.
+      - name: Upload changed files
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+        with:
+          server: ${{ steps.ftp.outputs.host }}
+          username: ${{ steps.ftp.outputs.username }}
+          password: ${{ steps.ftp.outputs.password }}
+          # The host offers neither FTPS nor SFTP.
+          protocol: ftp
+          local-dir: dist-site/
+          server-dir: public_html/
+          state-name: .vscode-portfolio-deploy-state.json
+          # Replaces the default list, which would drop vscode-dist/node_modules.
+          exclude: |
+            **/.git*
+            **/.git*/**
